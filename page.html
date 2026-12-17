@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Eff Spez — Reddit History Deleter</title>
+  <link rel="stylesheet" href="page.css">
+</head>
+<body>
+  <main>
+    <h1>Eff Spez</h1>
+    <p class="sub">Bulk-delete your Reddit comments and posts. Free, local, no account, no servers —
+    it uses the Reddit session you're already logged into in this browser and talks only to reddit.com.</p>
+
+    <section class="panel">
+      <h2>1. Account</h2>
+      <p id="account-status">Not checked yet.</p>
+      <div class="row">
+        <button id="check-btn" type="button">Check logged-in account</button>
+        <a href="https://old.reddit.com/login" target="_blank" rel="noopener">Log in to Reddit first</a>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>2. What to delete</h2>
+      <label class="check"><input type="checkbox" id="kind-comments" checked> Comments</label>
+      <label class="check"><input type="checkbox" id="kind-posts" checked> Posts</label>
+      <fieldset>
+        <legend>Source</legend>
+        <label class="check">
+          <input type="radio" name="source" id="source-profile" checked>
+          Profile listing — everything visible on your profile (works past Reddit's ~1,000-item cap by re-scanning as items are deleted)
+        </label>
+        <label class="check">
+          <input type="radio" name="source" id="source-archive">
+          Reddit data archive — your <em>entire</em> history, including items too old to appear on your profile.
+          <a href="https://www.reddit.com/settings/data-request/" target="_blank" rel="noopener">Request your archive</a>,
+          unzip it, and pick the CSV files below. Files are parsed locally and never uploaded anywhere.
+        </label>
+        <div id="archive-inputs" hidden>
+          <label class="file-label">comments.csv <input type="file" id="archive-comments" accept=".csv"></label>
+          <label class="file-label">posts.csv <input type="file" id="archive-posts" accept=".csv"></label>
+          <p id="archive-status" class="muted">No archive files loaded.</p>
+        </div>
+      </fieldset>
+    </section>
+
+    <section class="panel">
+      <h2>3. Filters</h2>
+      <p class="muted">Leave everything blank to delete all selected content. Filters combine: an item is
+      deleted only if it passes every filter. Score and moderator filters need profile data, so they
+      don't apply to archive runs.</p>
+      <div class="grid">
+        <label>Delete items older than
+          <select id="filter-age">
+            <option value="now" selected>Right now (delete all)</option>
+            <option value="1-week">1 week</option>
+            <option value="1-month">1 month</option>
+            <option value="3-months">3 months</option>
+            <option value="6-months">6 months</option>
+            <option value="1-year">1 year</option>
+            <option value="2-years">2 years</option>
+            <option value="custom">Custom date…</option>
+          </select>
+        </label>
+        <label id="custom-date-wrap" hidden>Cutoff date
+          <input type="date" id="filter-custom-date">
+        </label>
+        <label>Only these subreddits (comma-separated)
+          <input type="text" id="filter-only-subs" placeholder="e.g. AskReddit, pics">
+        </label>
+        <label>Never delete in these subreddits
+          <input type="text" id="filter-exclude-subs" placeholder="e.g. myhometown">
+        </label>
+        <label>Delete only if it contains a word/phrase
+          <input type="text" id="filter-delete-words" placeholder="comma-separated">
+        </label>
+        <label>Never delete if it contains a word/phrase
+          <input type="text" id="filter-keep-words" placeholder="comma-separated">
+        </label>
+        <label>Preserve items with score at least
+          <input type="number" id="filter-preserve-score" placeholder="blank = off">
+        </label>
+      </div>
+      <label class="check">
+        <input type="checkbox" id="filter-preserve-mod">
+        Preserve moderator content (mod-distinguished items and anything in subreddits you moderate)
+      </label>
+    </section>
+
+    <section class="panel">
+      <h2>4. Backup &amp; preview</h2>
+      <div class="row">
+        <button id="backup-btn" type="button" disabled>Download backup (JSON)</button>
+        <button id="preview-btn" type="button" disabled>Preview what would be deleted</button>
+        <span id="backup-status" class="muted"></span>
+      </div>
+      <div id="preview-output" class="muted"></div>
+    </section>
+
+    <section class="panel danger">
+      <h2>5. Delete</h2>
+      <p><strong>This is irreversible.</strong> Deleted comments and posts cannot be restored.</p>
+      <label class="check">
+        <input type="checkbox" id="overwrite" checked>
+        Overwrite text with “.” before deleting (comments and text posts; scrubs the text first, slower)
+      </label>
+      <label class="check">Pace:
+        <select id="pace">
+          <option value="2000">Safe — 2s between items</option>
+          <option value="1200" selected>Normal — 1.2s between items</option>
+          <option value="600">Fast — 0.6s (may hit rate limits)</option>
+        </select>
+      </label>
+      <label class="confirm-label" for="confirm">Type <code>DELETE</code> to enable the button:</label>
+      <input type="text" id="confirm" autocomplete="off" spellcheck="false" placeholder="DELETE">
+      <div class="row">
+        <button id="start-btn" type="button" class="danger-btn" disabled>Delete matching content</button>
+        <button id="stop-btn" type="button" disabled>Stop</button>
+        <button id="record-btn" type="button">Download deletion record</button>
+      </div>
+      <p class="muted">The run happens in the background — you can close this tab and it keeps going.
+      Reopen the extension any time to check progress or stop it.</p>
+    </section>
+
+    <section class="panel">
+      <h2>6. Scheduled cleanup</h2>
+      <p class="muted">Automatically re-run the profile cleanup above (same content types, filters,
+      overwrite, and pace) on a cadence — e.g. “delete comments older than 1 month, monthly.”
+      The browser must be running for a scheduled run to fire; if it's closed, the run happens
+      next time the browser starts. Archive runs can't be scheduled (they need your CSV files).</p>
+      <label class="check">Frequency:
+        <select id="schedule-frequency">
+          <option value="weekly">Weekly</option>
+          <option value="monthly" selected>Monthly</option>
+          <option value="yearly">Yearly</option>
+        </select>
+      </label>
+      <div class="row">
+        <button id="schedule-save-btn" type="button">Save schedule with current settings</button>
+        <button id="schedule-clear-btn" type="button">Turn off schedule</button>
+      </div>
+      <p id="schedule-status" class="muted">No schedule set.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Progress</h2>
+      <div class="stats">
+        <div><span id="stat-deleted">0</span><label>deleted</label></div>
+        <div><span id="stat-failed">0</span><label>failed</label></div>
+        <div><span id="stat-skipped">0</span><label>skipped by filters</label></div>
+        <div><span id="stat-scanned">0</span><label>seen this run</label></div>
+      </div>
+      <p id="current" class="muted">Idle.</p>
+      <pre id="log" aria-live="polite"></pre>
+    </section>
+  </main>
+  <script src="lib.js"></script>
+  <script src="page.js"></script>
+</body>
+</html>
