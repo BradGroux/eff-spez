@@ -1,4 +1,4 @@
-# Eff Spez
+# Eff Spez, because... FUCK SPEZ!
 
 **Bulk-delete your Reddit comments and posts. Free, local, and yours.**
 
